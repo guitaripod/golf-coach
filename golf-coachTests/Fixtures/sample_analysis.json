@@ -1,0 +1,18 @@
+{
+  "overall_grade": "B+",
+  "club": "7 iron",
+  "summary": "Strong tempo, but wrist is cupped at the top causing a thin strike pattern.",
+  "phases": [
+    { "phase": "Address",  "grade": "A-", "note": "Stance solid, ball a hair forward.", "key_frame_ms": 0 },
+    { "phase": "Takeaway", "grade": "B",  "note": "One-piece OK, slight inside path.", "key_frame_ms": 380 },
+    { "phase": "Top",      "grade": "C+", "note": "Crossing the line, cupped left wrist.", "key_frame_ms": 920 },
+    { "phase": "Down",     "grade": "B-", "note": "Good shallow move, hips early.", "key_frame_ms": 1180 },
+    { "phase": "Impact",   "grade": "B+", "note": "Shaft lean present, slightly steep.", "key_frame_ms": 1340 },
+    { "phase": "Finish",   "grade": "A",  "note": "Balanced, full rotation.", "key_frame_ms": 1860 }
+  ],
+  "top_priority": {
+    "phase": "Top",
+    "fault": "Cupped left wrist at the top of the backswing.",
+    "drill": "Door-frame wrist drill: feel the lead wrist flat against a door frame at the top."
+  }
+}

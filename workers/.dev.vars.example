@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars (gitignored) and fill in real values for local dev.
+# Production secrets are set via `wrangler secret put` instead.
+
+GEMINI_API_KEY=
+JWT_SECRET=
+APPLE_BUNDLE_ID=com.example.golf-coach
+APPLE_TEAM_ID=
