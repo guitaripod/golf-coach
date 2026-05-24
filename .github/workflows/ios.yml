@@ -20,6 +20,7 @@ on:
       - 'project.yml'
       - 'scripts/**'
       - '.github/workflows/ios.yml'
+  workflow_dispatch:
 
 jobs:
   build:
