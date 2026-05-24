@@ -66,15 +66,14 @@ actor PoseEstimator: PoseEstimating {
     }
 
     private func extractPoseFrames(asset: AVURLAsset, sampledTimes: [CMTime]?) async throws -> [PoseFrame] {
-        let track = try await asset.loadTracks(withMediaType: .video).first
-        guard track != nil else { return [] }
+        let duration = try await asset.load(.duration).seconds
+        guard duration > 0 else { return [] }
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = CMTime(seconds: 0.02, preferredTimescale: 600)
         generator.requestedTimeToleranceAfter = CMTime(seconds: 0.02, preferredTimescale: 600)
 
-        let duration = try await asset.load(.duration).seconds
         let times: [CMTime]
         if let sampledTimes { times = sampledTimes } else {
             let frameCount = max(12, min(45, Int(duration * 30)))
