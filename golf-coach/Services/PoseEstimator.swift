@@ -173,6 +173,10 @@ actor PoseEstimator: PoseEstimating {
 
         let tempoSec = max(0, frames[impactIdx].timestamp - frames[addressIdx].timestamp)
         let tempoMs = Int(tempoSec * 1000)
+        let backswingSec = max(0, frames[topIdx].timestamp - frames[addressIdx].timestamp)
+        let backswingMs = Int(backswingSec * 1000)
+        let downswingSec = max(0, frames[impactIdx].timestamp - frames[topIdx].timestamp)
+        let downswingMs = Int(downswingSec * 1000)
 
         let backFrames = max(1, topIdx - addressIdx)
         let downFrames = max(1, impactIdx - topIdx)
@@ -210,11 +214,14 @@ actor PoseEstimator: PoseEstimating {
 
         return PoseMetrics(
             tempoMs: tempoMs,
+            backswingMs: backswingMs,
+            downswingMs: downswingMs,
             backswingDownswingRatio: bdRatio,
             shoulderTurnDeg: shoulderTurn,
             hipTurnDeg: hipTurn,
             headSwayCm: swayCm,
-            planeDeg: plane
+            planeDeg: plane,
+            peakWristSpeedMps: maxVel
         )
     }
 
