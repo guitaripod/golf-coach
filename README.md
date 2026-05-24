@@ -107,9 +107,9 @@ The Swift Testing suite lives at `golf-coachTests/`. Run via `xcodebuild test` a
 
 Swift unit tests use `golf-coachTests/Fixtures/sample_analysis.json` (committed). The Gemini-direct debug script (`workers/scripts/test-gemini-direct.mjs`) looks for a swing clip at `golf-coachTests/Fixtures/swing.mp4` — drop your own there, or pass a path on the command line. Video files are gitignored.
 
-## Contributing
+## Conventions
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). For the convention sheet and architecture notes, see [`CLAUDE.md`](CLAUDE.md) (written for AI agents but applies to humans equally).
+See [`CLAUDE.md`](CLAUDE.md) for the convention sheet and architecture notes (written for AI agents but applies to humans equally).
 
 ## License
 
