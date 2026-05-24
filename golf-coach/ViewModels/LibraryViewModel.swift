@@ -30,13 +30,31 @@ final class LibraryViewModel {
         }
     }
 
+    enum DateRange: String, CaseIterable, Sendable {
+        case allTime, thisWeek, thisMonth
+
+        var title: String {
+            switch self {
+            case .allTime: "All time"
+            case .thisWeek: "This week"
+            case .thisMonth: "This month"
+            }
+        }
+    }
+
     struct Filter: Equatable, Sendable {
         var club: String?
         var favoritesOnly: Bool = false
-        var searchQuery: String = ""
+        var gradeTier: Grade.Tier?
+        var dateRange: DateRange = .allTime
+        var notesOnly: Bool = false
 
         var isEmpty: Bool {
-            club == nil && !favoritesOnly && searchQuery.isEmpty
+            club == nil && !favoritesOnly && gradeTier == nil && dateRange == .allTime && !notesOnly
+        }
+
+        var hasStructuredFilters: Bool {
+            gradeTier != nil || dateRange != .allTime || notesOnly
         }
     }
 
@@ -101,12 +119,6 @@ final class LibraryViewModel {
     func setFilter(_ newValue: Filter) {
         filterPublisher.send(newValue)
         push()
-    }
-
-    func updateSearch(_ query: String) {
-        var f = filterPublisher.value
-        f.searchQuery = query
-        setFilter(f)
     }
 
     func setSort(_ mode: SortMode) {
@@ -222,22 +234,24 @@ final class LibraryViewModel {
     }
 
     private func applyFilter(_ sessions: [Session], filter: Filter) -> [Session] {
-        sessions.filter { session in
+        let earliestAllowed = earliestDate(for: filter.dateRange)
+        return sessions.filter { session in
             if filter.favoritesOnly && !session.isFavorite { return false }
             if let club = filter.club, session.club.caseInsensitiveCompare(club) != .orderedSame { return false }
-            if !filter.searchQuery.isEmpty {
-                let q = filter.searchQuery.lowercased()
-                let hay = [
-                    session.club,
-                    session.analysis.summary,
-                    session.analysis.topPriority.fault,
-                    session.analysis.topPriority.drill,
-                    session.note ?? "",
-                ].joined(separator: " ").lowercased()
-                let phaseHay = session.analysis.phases.map { $0.note }.joined(separator: " ").lowercased()
-                if !hay.contains(q) && !phaseHay.contains(q) { return false }
-            }
+            if let tier = filter.gradeTier, session.analysis.overallGrade.tier != tier { return false }
+            if filter.notesOnly && (session.note?.isEmpty ?? true) { return false }
+            if let earliest = earliestAllowed, session.createdAt < earliest { return false }
             return true
+        }
+    }
+
+    private func earliestDate(for range: DateRange) -> Date? {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date())
+        switch range {
+        case .allTime: return nil
+        case .thisWeek: return calendar.date(byAdding: .day, value: -7, to: start)
+        case .thisMonth: return calendar.date(byAdding: .day, value: -30, to: start)
         }
     }
 

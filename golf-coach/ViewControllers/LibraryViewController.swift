@@ -9,27 +9,12 @@ final class LibraryViewController: UIViewController {
     private var sectionHeaderRegistration: UICollectionView.SupplementaryRegistration<UICollectionViewListCell>!
     private var cellRegistration: UICollectionView.CellRegistration<LibrarySessionCell, Session>!
 
-    private let trendsHeader = LibraryTrendsHeaderView()
-    private let trendsContainer = UIView()
-    private let filterBar = LibraryFilterBar()
-    private let topStack = UIStackView()
     private let emptyView = LibraryEmptyStateView()
-    private let refreshControl = UIRefreshControl()
-
-    private lazy var searchController: UISearchController = {
-        let s = UISearchController(searchResultsController: nil)
-        s.searchResultsUpdater = self
-        s.delegate = self
-        s.obscuresBackgroundDuringPresentation = false
-        s.hidesNavigationBarDuringPresentation = false
-        s.searchBar.placeholder = "Search clubs, faults, drills"
-        s.searchBar.autocapitalizationType = .none
-        s.searchBar.delegate = self
-        return s
-    }()
+    private weak var headerView: LibraryGlobalHeaderView?
+    private var globalHeaderRegistration: UICollectionView.SupplementaryRegistration<LibraryGlobalHeaderView>!
 
     private lazy var collectionView: UICollectionView = {
-        let layout = UICollectionViewCompositionalLayout { [weak self] _, env in
+        let sectionProvider: UICollectionViewCompositionalLayoutSectionProvider = { [weak self] _, env in
             guard let self else { return nil }
             var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
             config.headerMode = .supplementary
@@ -42,6 +27,18 @@ final class LibraryViewController: UIViewController {
             }
             return NSCollectionLayoutSection.list(using: config, layoutEnvironment: env)
         }
+        let layoutConfig = UICollectionViewCompositionalLayoutConfiguration()
+        let headerItem = NSCollectionLayoutBoundarySupplementaryItem(
+            layoutSize: NSCollectionLayoutSize(
+                widthDimension: .fractionalWidth(1.0),
+                heightDimension: .estimated(140)
+            ),
+            elementKind: LibraryGlobalHeaderView.kind,
+            alignment: .top
+        )
+        headerItem.pinToVisibleBounds = false
+        layoutConfig.boundarySupplementaryItems = [headerItem]
+        let layout = UICollectionViewCompositionalLayout(sectionProvider: sectionProvider, configuration: layoutConfig)
         let cv = UICollectionView(frame: .zero, collectionViewLayout: layout)
         cv.backgroundColor = .clear
         cv.translatesAutoresizingMaskIntoConstraints = false
@@ -49,7 +46,6 @@ final class LibraryViewController: UIViewController {
         cv.alwaysBounceVertical = true
         cv.allowsSelection = true
         cv.allowsMultipleSelectionDuringEditing = true
-        cv.refreshControl = refreshControl
         return cv
     }()
 
@@ -71,9 +67,6 @@ final class LibraryViewController: UIViewController {
         view.backgroundColor = DesignSystem.Colors.background
         navigationItem.title = "Library"
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.searchController = searchController
-        navigationItem.preferredSearchBarPlacement = .stacked
-        navigationItem.hidesSearchBarWhenScrolling = true
 
         configureRegistrations()
         configureDataSource()
@@ -110,6 +103,21 @@ final class LibraryViewController: UIViewController {
             content.textProperties.color = DesignSystem.Colors.secondaryLabel
             headerView.contentConfiguration = content
         }
+        globalHeaderRegistration = UICollectionView.SupplementaryRegistration<LibraryGlobalHeaderView>(
+            elementKind: LibraryGlobalHeaderView.kind
+        ) { [weak self] view, _, _ in
+            guard let self else { return }
+            self.headerView = view
+            view.filterBar.onSelect = { [weak self] kind in self?.handleFilterTap(kind: kind) }
+            if let stats = self.viewModel.statsPublisher.value {
+                view.trendsHeader.configure(stats: stats)
+            }
+            view.filterBar.configure(
+                clubs: self.viewModel.clubsPublisher.value,
+                filter: self.viewModel.filterPublisher.value
+            )
+            self.applyHeaderVisibility(stats: self.viewModel.statsPublisher.value)
+        }
     }
 
     private func configureDataSource() {
@@ -120,30 +128,16 @@ final class LibraryViewController: UIViewController {
         ) { cv, indexPath, session in
             cv.dequeueConfiguredReusableCell(using: cellReg, for: indexPath, item: session)
         }
-        dataSource.supplementaryViewProvider = { cv, _, indexPath in
-            cv.dequeueConfiguredReusableSupplementary(using: headerReg, for: indexPath)
+        let globalReg = globalHeaderRegistration!
+        dataSource.supplementaryViewProvider = { cv, kind, indexPath in
+            if kind == LibraryGlobalHeaderView.kind {
+                return cv.dequeueConfiguredReusableSupplementary(using: globalReg, for: indexPath)
+            }
+            return cv.dequeueConfiguredReusableSupplementary(using: headerReg, for: indexPath)
         }
     }
 
     private func layoutHierarchy() {
-        trendsHeader.translatesAutoresizingMaskIntoConstraints = false
-        trendsContainer.translatesAutoresizingMaskIntoConstraints = false
-        trendsContainer.addSubview(trendsHeader)
-        NSLayoutConstraint.activate([
-            trendsHeader.topAnchor.constraint(equalTo: trendsContainer.topAnchor, constant: 12),
-            trendsHeader.bottomAnchor.constraint(equalTo: trendsContainer.bottomAnchor),
-            trendsHeader.leadingAnchor.constraint(equalTo: trendsContainer.leadingAnchor, constant: 16),
-            trendsHeader.trailingAnchor.constraint(equalTo: trendsContainer.trailingAnchor, constant: -16),
-        ])
-
-        topStack.axis = .vertical
-        topStack.alignment = .fill
-        topStack.spacing = 10
-        topStack.translatesAutoresizingMaskIntoConstraints = false
-        topStack.addArrangedSubview(trendsContainer)
-        topStack.addArrangedSubview(filterBar)
-
-        view.addSubview(topStack)
         view.addSubview(collectionView)
         view.addSubview(emptyView)
         view.addSubview(selectionToolbar)
@@ -157,16 +151,12 @@ final class LibraryViewController: UIViewController {
         selectionToolbarBottomConstraint = hiddenBottom
 
         NSLayoutConstraint.activate([
-            topStack.topAnchor.constraint(equalTo: safe.topAnchor),
-            topStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            topStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-
-            collectionView.topAnchor.constraint(equalTo: topStack.bottomAnchor, constant: 6),
+            collectionView.topAnchor.constraint(equalTo: safe.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            emptyView.topAnchor.constraint(equalTo: collectionView.topAnchor),
+            emptyView.topAnchor.constraint(equalTo: safe.topAnchor),
             emptyView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             emptyView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             emptyView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
@@ -178,8 +168,6 @@ final class LibraryViewController: UIViewController {
 
         emptyView.alpha = 0
         emptyView.onPrimaryAction = { [weak self] in self?.handleEmptyAction() }
-        filterBar.onSelect = { [weak self] kind in self?.handleFilterTap(kind: kind) }
-        refreshControl.addAction(UIAction { [weak self] _ in self?.handleRefresh() }, for: .valueChanged)
         selectionToolbar.onShare = { [weak self] in self?.bulkShare() }
         selectionToolbar.onDelete = { [weak self] in self?.confirmBulkDelete() }
     }
@@ -189,26 +177,83 @@ final class LibraryViewController: UIViewController {
             title: "Select",
             primaryAction: UIAction { [weak self] _ in self?.beginMultiSelect() }
         )
-        let sortItem = UIBarButtonItem(
-            image: UIImage(systemName: "arrow.up.arrow.down"),
-            menu: makeSortMenu()
-        )
-        navigationItem.rightBarButtonItems = [selectItem, sortItem]
+        let filter = viewModel.filterPublisher.value
+        let active = filter.hasStructuredFilters
+        let iconName = active ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+        let filterItem = UIBarButtonItem(image: UIImage(systemName: iconName), menu: makeFilterMenu())
+        filterItem.tintColor = active ? DesignSystem.Colors.accent : view.tintColor
+        navigationItem.rightBarButtonItems = [selectItem, filterItem]
     }
 
-    private func makeSortMenu() -> UIMenu {
-        let current = viewModel.sortPublisher.value
-        let actions = LibraryViewModel.SortMode.allCases.map { mode in
+    private func makeFilterMenu() -> UIMenu {
+        let sort = viewModel.sortPublisher.value
+        let filter = viewModel.filterPublisher.value
+
+        let sortActions = LibraryViewModel.SortMode.allCases.map { mode in
             UIAction(
                 title: mode.title,
                 image: UIImage(systemName: mode.systemImage),
-                state: mode == current ? .on : .off
-            ) { [weak self] _ in
-                self?.viewModel.setSort(mode)
-                self?.configureRightBarButtons()
-            }
+                state: mode == sort ? .on : .off
+            ) { [weak self] _ in self?.viewModel.setSort(mode) }
         }
-        return UIMenu(title: "Sort", children: actions)
+        let sortSection = UIMenu(title: "Sort by", options: [.displayInline, .singleSelection], children: sortActions)
+
+        let allGrades = UIAction(
+            title: "All grades",
+            image: UIImage(systemName: "circle.grid.2x2"),
+            state: filter.gradeTier == nil ? .on : .off
+        ) { [weak self] _ in self?.updateFilter { $0.gradeTier = nil } }
+        let tierSpecs: [(String, Grade.Tier, String)] = [
+            ("A grades", .excellent, "checkmark.seal"),
+            ("B grades", .good, "star"),
+            ("C grades", .needsWork, "exclamationmark.triangle"),
+            ("D / F", .poor, "xmark.octagon"),
+        ]
+        let tierActions = tierSpecs.map { title, tier, icon in
+            UIAction(
+                title: title,
+                image: UIImage(systemName: icon),
+                state: filter.gradeTier == tier ? .on : .off
+            ) { [weak self] _ in self?.updateFilter { $0.gradeTier = tier } }
+        }
+        let gradeSection = UIMenu(
+            title: "Grade tier",
+            options: [.displayInline, .singleSelection],
+            children: [allGrades] + tierActions
+        )
+
+        let dateActions = LibraryViewModel.DateRange.allCases.map { range in
+            let icon: String = switch range {
+            case .allTime: "infinity"
+            case .thisWeek: "calendar"
+            case .thisMonth: "calendar.badge.clock"
+            }
+            return UIAction(
+                title: range.title,
+                image: UIImage(systemName: icon),
+                state: filter.dateRange == range ? .on : .off
+            ) { [weak self] _ in self?.updateFilter { $0.dateRange = range } }
+        }
+        let dateSection = UIMenu(
+            title: "Date",
+            options: [.displayInline, .singleSelection],
+            children: dateActions
+        )
+
+        let notesAction = UIAction(
+            title: "Only with notes",
+            image: UIImage(systemName: "note.text"),
+            state: filter.notesOnly ? .on : .off
+        ) { [weak self] _ in self?.updateFilter { $0.notesOnly.toggle() } }
+        let notesSection = UIMenu(title: "", options: .displayInline, children: [notesAction])
+
+        return UIMenu(children: [sortSection, gradeSection, dateSection, notesSection])
+    }
+
+    private func updateFilter(_ mutator: (inout LibraryViewModel.Filter) -> Void) {
+        var f = viewModel.filterPublisher.value
+        mutator(&f)
+        viewModel.setFilter(f)
     }
 
     private func bind() {
@@ -225,7 +270,16 @@ final class LibraryViewController: UIViewController {
         viewModel.clubsPublisher.combineLatest(viewModel.filterPublisher)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] clubs, filter in
-                self?.filterBar.configure(clubs: clubs, filter: filter)
+                self?.headerView?.filterBar.configure(clubs: clubs, filter: filter)
+            }
+            .store(in: &cancellables)
+
+        viewModel.filterPublisher.combineLatest(viewModel.sortPublisher)
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _ in
+                guard let self, !self.isMultiSelectMode else { return }
+                self.configureRightBarButtons()
             }
             .store(in: &cancellables)
 
@@ -251,31 +305,27 @@ final class LibraryViewController: UIViewController {
     }
 
     private func applyStats(_ stats: LibraryViewModel.Stats?) {
-        let total = stats?.total ?? 0
-        let showTrends = total >= 3 && !searchController.isActive && !isMultiSelectMode
-        let showFilter = total > 0 && !isMultiSelectMode
-        UIView.animate(withDuration: 0.2) {
-            self.trendsContainer.isHidden = !showTrends
-            self.trendsContainer.alpha = showTrends ? 1 : 0
-            self.filterBar.isHidden = !showFilter
-            self.filterBar.alpha = showFilter ? 1 : 0
-        }
         if let stats {
-            trendsHeader.configure(stats: stats)
+            headerView?.trendsHeader.configure(stats: stats)
         }
+        applyHeaderVisibility(stats: stats)
     }
 
-    private func handleRefresh() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        viewModel.reload()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            self?.refreshControl.endRefreshing()
+    private func applyHeaderVisibility(stats: LibraryViewModel.Stats?) {
+        let total = stats?.total ?? 0
+        let showTrends = total >= 3 && !isMultiSelectMode
+        let showFilter = total > 0 && !isMultiSelectMode
+        guard let header = headerView else { return }
+        let didChange = header.showTrends != showTrends || header.showFilter != showFilter
+        header.showTrends = showTrends
+        header.showFilter = showFilter
+        if didChange {
+            collectionView.collectionViewLayout.invalidateLayout()
         }
     }
 
     private func handleEmptyAction() {
-        if !viewModel.filterPublisher.value.isEmpty || searchController.isActive {
-            searchController.isActive = false
+        if !viewModel.filterPublisher.value.isEmpty {
             viewModel.setFilter(LibraryViewModel.Filter())
         } else {
             tabBarController?.selectedIndex = 0
@@ -365,18 +415,17 @@ final class LibraryViewController: UIViewController {
                 primaryAction: UIAction { [weak self] _ in self?.selectAll() }
             )
             navigationItem.rightBarButtonItems = [done, selectAll]
-            navigationItem.searchController = nil
             showSelectionToolbar(true)
             updateMultiSelectToolbar()
         } else {
             collectionView.indexPathsForSelectedItems?.forEach {
                 collectionView.deselectItem(at: $0, animated: false)
             }
-            navigationItem.searchController = searchController
             configureRightBarButtons()
             showSelectionToolbar(false)
             navigationItem.title = "Library"
         }
+        applyHeaderVisibility(stats: viewModel.statsPublisher.value)
     }
 
     private func showSelectionToolbar(_ shown: Bool) {
@@ -558,23 +607,3 @@ extension LibraryViewController: UICollectionViewDelegate {
     }
 }
 
-extension LibraryViewController: UISearchResultsUpdating, UISearchBarDelegate, UISearchControllerDelegate {
-    func updateSearchResults(for searchController: UISearchController) {
-        let query = searchController.searchBar.text ?? ""
-        viewModel.updateSearch(query)
-        applyStats(viewModel.statsPublisher.value)
-    }
-
-    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
-        viewModel.updateSearch("")
-        applyStats(viewModel.statsPublisher.value)
-    }
-
-    func willPresentSearchController(_ searchController: UISearchController) {
-        applyStats(viewModel.statsPublisher.value)
-    }
-
-    func willDismissSearchController(_ searchController: UISearchController) {
-        applyStats(viewModel.statsPublisher.value)
-    }
-}
