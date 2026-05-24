@@ -51,6 +51,13 @@ final class DatabaseManager: @unchecked Sendable {
             }
             try db.create(index: "idx_sessions_userId_createdAt", on: "sessions", columns: ["userId", "createdAt"])
         }
+        m.registerMigration("v2_session_favorites_notes") { db in
+            try db.alter(table: "sessions") { t in
+                t.add(column: "isFavorite", .boolean).notNull().defaults(to: false)
+                t.add(column: "note", .text)
+            }
+            try db.create(index: "idx_sessions_userId_isFavorite", on: "sessions", columns: ["userId", "isFavorite"])
+        }
         try m.migrate(db)
     }
 
@@ -116,6 +123,33 @@ final class DatabaseManager: @unchecked Sendable {
     func deleteSession(id: String) throws {
         _ = try dbQueue.write { db in
             try SessionRecord.deleteOne(db, key: id)
+        }
+    }
+
+    func deleteSessions(ids: [String]) throws {
+        guard !ids.isEmpty else { return }
+        _ = try dbQueue.write { db in
+            try SessionRecord
+                .filter(ids.contains(SessionRecord.Columns.id))
+                .deleteAll(db)
+        }
+    }
+
+    func setFavorite(sessionId: String, isFavorite: Bool) throws {
+        try dbQueue.write { db in
+            try db.execute(
+                sql: "UPDATE sessions SET isFavorite = ? WHERE id = ?",
+                arguments: [isFavorite, sessionId]
+            )
+        }
+    }
+
+    func setNote(sessionId: String, note: String?) throws {
+        try dbQueue.write { db in
+            try db.execute(
+                sql: "UPDATE sessions SET note = ? WHERE id = ?",
+                arguments: [note, sessionId]
+            )
         }
     }
 

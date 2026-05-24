@@ -11,6 +11,30 @@ struct SessionRecord: Codable, FetchableRecord, MutablePersistableRecord, Identi
     var analysisJSON: String
     var poseMetricsJSON: String
     var createdAt: Date
+    var isFavorite: Bool
+    var note: String?
+
+    init(
+        id: String,
+        userId: String,
+        videoPath: String,
+        club: String,
+        analysisJSON: String,
+        poseMetricsJSON: String,
+        createdAt: Date,
+        isFavorite: Bool = false,
+        note: String? = nil
+    ) {
+        self.id = id
+        self.userId = userId
+        self.videoPath = videoPath
+        self.club = club
+        self.analysisJSON = analysisJSON
+        self.poseMetricsJSON = poseMetricsJSON
+        self.createdAt = createdAt
+        self.isFavorite = isFavorite
+        self.note = note
+    }
 
     enum Columns {
         static let id = Column(CodingKeys.id)
@@ -20,6 +44,8 @@ struct SessionRecord: Codable, FetchableRecord, MutablePersistableRecord, Identi
         static let analysisJSON = Column(CodingKeys.analysisJSON)
         static let poseMetricsJSON = Column(CodingKeys.poseMetricsJSON)
         static let createdAt = Column(CodingKeys.createdAt)
+        static let isFavorite = Column(CodingKeys.isFavorite)
+        static let note = Column(CodingKeys.note)
     }
 
     func toSession() throws -> Session {
@@ -33,7 +59,9 @@ struct SessionRecord: Codable, FetchableRecord, MutablePersistableRecord, Identi
             club: club,
             analysis: analysis,
             poseMetrics: metrics,
-            createdAt: createdAt
+            createdAt: createdAt,
+            isFavorite: isFavorite,
+            note: note
         )
     }
 }
