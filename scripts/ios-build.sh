@@ -61,17 +61,16 @@ if [ $status -ne 0 ]; then
   exit $status
 fi
 
-# Locate the built dylib
+# Locate the .app bundle for the SDK we actually just built against.
 DERIVED="$HOME/Library/Developer/Xcode/DerivedData"
-APP_PATHS=("$DERIVED"/golf-coach-*/Build/Products/Debug-iphoneos/golf-coach.app)
+case "$DESTINATION" in
+  *"Simulator"*) SDK_DIR="Debug-iphonesimulator" ;;
+  *)             SDK_DIR="Debug-iphoneos" ;;
+esac
+APP_PATHS=("$DERIVED"/golf-coach-*/Build/Products/"$SDK_DIR"/golf-coach.app)
 APP="${APP_PATHS[0]}"
 if [ ! -d "$APP" ]; then
-  # try simulator destination
-  APP_PATHS=("$DERIVED"/golf-coach-*/Build/Products/Debug-iphonesimulator/golf-coach.app)
-  APP="${APP_PATHS[0]}"
-fi
-if [ ! -d "$APP" ]; then
-  echo "❌ Could not locate built .app bundle under DerivedData."
+  echo "❌ Could not locate built .app bundle at $DERIVED/golf-coach-*/Build/Products/$SDK_DIR/golf-coach.app"
   exit 1
 fi
 DYLIB="$APP/golf-coach.debug.dylib"

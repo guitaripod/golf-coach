@@ -227,7 +227,7 @@ private nonisolated(unsafe) var signInRetainerKey: UInt8 = 0
 
 private final class SignInDelegate: NSObject, ASAuthorizationControllerDelegate {
     private let continuation: CheckedContinuation<ASAuthorizationAppleIDCredential, any Error>
-    init(continuation: CheckedContinuation<ASAuthorizationAppleIDCredential, any Error>) {
+    nonisolated init(continuation: CheckedContinuation<ASAuthorizationAppleIDCredential, any Error>) {
         self.continuation = continuation
     }
 
