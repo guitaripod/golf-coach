@@ -29,7 +29,7 @@ jobs:
       GOLF_COACH_TEAM_ID: CIDUMMY000
       GOLF_COACH_BUNDLE_ID: com.example.golf-coach
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.4.app || sudo xcode-select -s /Applications/Xcode.app
