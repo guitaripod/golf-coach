@@ -481,6 +481,7 @@ final class RecordViewController: UIViewController {
 
     private func persistAndPresent(analysis: SwingAnalysis, videoURL: URL, metrics: PoseMetrics, club: String) {
         AuthService.shared.ensureCurrentUserRow()
+        var persistedSession: Session?
         if let userId = AuthService.shared.currentUser?.id {
             do {
                 let analysisJSON = try String(data: JSONEncoder().encode(analysis), encoding: .utf8) ?? "{}"
@@ -501,11 +502,21 @@ final class RecordViewController: UIViewController {
                     createdAt: Date()
                 )
                 try DatabaseManager.shared.insertSession(record)
+                persistedSession = try record.toSession()
             } catch {
                 AppLogger.error("session persist failed: \(error)", category: .library)
             }
         }
-        let scorecard = ScorecardViewController(analysis: analysis, context: .fromRecord)
+        let session = persistedSession ?? Session(
+            id: UUID().uuidString,
+            userId: AuthService.shared.currentUser?.id ?? "",
+            videoPath: "",
+            club: club,
+            analysis: analysis,
+            poseMetrics: metrics,
+            createdAt: Date()
+        )
+        let scorecard = ScorecardViewController(session: session, context: .fromRecord)
         scorecard.onReanalyze = { [weak self] in
             self?.navigationController?.popToRootViewController(animated: true)
         }

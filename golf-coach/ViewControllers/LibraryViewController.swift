@@ -496,7 +496,7 @@ extension LibraryViewController: UICollectionViewDelegate {
         }
         collectionView.deselectItem(at: indexPath, animated: true)
         UISelectionFeedbackGenerator().selectionChanged()
-        let scorecard = ScorecardViewController(analysis: session.analysis, createdAt: session.createdAt, context: .fromLibrary)
+        let scorecard = ScorecardViewController(session: session, context: .fromLibrary)
         navigationController?.pushViewController(scorecard, animated: true)
     }
 
@@ -532,7 +532,7 @@ extension LibraryViewController: UICollectionViewDelegate {
             image: UIImage(systemName: "list.clipboard")
         ) { [weak self] _ in
             guard let self else { return }
-            let vc = ScorecardViewController(analysis: session.analysis, createdAt: session.createdAt, context: .fromLibrary)
+            let vc = ScorecardViewController(session: session, context: .fromLibrary)
             self.navigationController?.pushViewController(vc, animated: true)
         }
         let favorite = UIAction(
