@@ -27,3 +27,9 @@ workers/.dev.vars
 workers/secrets.json
 
 *.log
+
+# Personal video clips used for dev / debug scripts. Not committed.
+*.MOV
+*.mov
+*.mp4
+*.m4v

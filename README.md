@@ -102,8 +102,8 @@ scripts/ios-build.sh 'platform=iOS Simulator,name=iPhone 17'
 
 ## Sample assets
 
-`golf-coachTests/Fixtures/IMG_2796.MOV` — a 2.5s 4K portrait swing clip used by tests and end-to-end smoke checks.
+Swift unit tests use `golf-coachTests/Fixtures/sample_analysis.json` (committed). The Gemini-direct debug script (`workers/scripts/test-gemini-direct.mjs`) looks for a swing clip at `golf-coachTests/Fixtures/swing.mp4` — drop your own there, or pass a path on the command line. Video files are gitignored.
 
 ## License
 
-See `LICENSE` (TBD).
+GPLv3 — see `LICENSE` (will be added).

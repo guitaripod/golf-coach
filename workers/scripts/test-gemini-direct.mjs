@@ -1,9 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const apiKey = readFileSync(resolve(homedir(), '.gemini-api-key'), 'utf8').trim()
-const videoPath = '/Users/marcus/Dev/ios/golf-coach/golf-coachTests/Fixtures/IMG_2796.MOV'
+const here = dirname(fileURLToPath(import.meta.url))
+const videoPath = process.argv[2] ?? resolve(here, '../../golf-coachTests/Fixtures/swing.mp4')
+if (!existsSync(videoPath)) {
+  console.error(`No video at ${videoPath}.`)
+  console.error('Drop your own swing clip there, or pass an explicit path: node test-gemini-direct.mjs /path/to/swing.mp4')
+  process.exit(1)
+}
 const videoBytes = new Uint8Array(readFileSync(videoPath))
 const videoBase64 = Buffer.from(videoBytes).toString('base64')
 

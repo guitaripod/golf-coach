@@ -129,7 +129,6 @@ scripts/ios-deploy.sh <UDID>                            # different device
 
 ## Conventions to mirror
 
-- See `/Users/marcus/Dev/ios/flaccy` for the canonical UIKit + MVVM + GRDB + AppLogger shape. flaccy's `LibraryViewController` and `GroqService` are the closest references for view controllers and async services.
 - **Adding or removing any Swift file**: edit it, then run `scripts/ios-build.sh` (which calls `xcodegen generate` first). Never call `xcodebuild` without the wrapper — see Build & Deploy section above for why.
 - Never commit `workers/.dev.vars`, `golf-coach/Secrets.swift`, or any `~/.cloudflare-api-token` / `~/.gemini-api-key` / `~/.golf-coach-jwt-secret`. They're all in `.gitignore`.
 - Worker secrets must be set on both production (`wrangler secret put`) AND local (`workers/.dev.vars`) — the two are independent.
