@@ -8,6 +8,7 @@ final class RootTabBarController: UITabBarController {
         viewControllers = [
             wrap(RecordViewController(), title: "Record", systemImage: "figure.golf"),
             wrap(LibraryViewController(), title: "Library", systemImage: "tray.full"),
+            wrap(ProgressViewController(), title: "Progress", systemImage: "chart.line.uptrend.xyaxis"),
             wrap(MeViewController(), title: "Me", systemImage: "person.circle"),
         ]
     }
