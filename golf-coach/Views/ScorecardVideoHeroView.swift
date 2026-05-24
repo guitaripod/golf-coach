@@ -3,8 +3,6 @@ import UIKit
 
 @MainActor
 final class ScorecardVideoHeroView: UIView {
-    var onTapToExpand: (() -> Void)?
-
     private let playerView = PlayerView()
     private let placeholderIcon = UIImageView()
     private let gradientOverlay = GradientView()
@@ -13,7 +11,6 @@ final class ScorecardVideoHeroView: UIView {
     private let dateLabel = UILabel()
     private let gradeBadge = GradeBadgeView(size: 56)
     private let muteIndicator = UIImageView()
-    private let expandIcon = UIImageView()
 
     private var player: AVPlayer?
     private var loopObserver: NSObjectProtocol?
@@ -87,18 +84,6 @@ final class ScorecardVideoHeroView: UIView {
         muteIndicator.tintColor = UIColor.white.withAlphaComponent(0.7)
         muteIndicator.isHidden = true
 
-        expandIcon.translatesAutoresizingMaskIntoConstraints = false
-        expandIcon.image = UIImage(
-            systemName: "arrow.up.left.and.arrow.down.right",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
-        )
-        expandIcon.tintColor = .white
-        expandIcon.alpha = 0.7
-        expandIcon.layer.shadowColor = UIColor.black.cgColor
-        expandIcon.layer.shadowOpacity = 0.4
-        expandIcon.layer.shadowRadius = 3
-        expandIcon.layer.shadowOffset = .zero
-
         playerView.addSubview(placeholderIcon)
         playerView.addSubview(topGradient)
         playerView.addSubview(gradientOverlay)
@@ -106,7 +91,6 @@ final class ScorecardVideoHeroView: UIView {
         playerView.addSubview(dateLabel)
         playerView.addSubview(gradeBadge)
         playerView.addSubview(muteIndicator)
-        playerView.addSubview(expandIcon)
 
         let aspect = playerView.heightAnchor.constraint(
             equalTo: playerView.widthAnchor,
@@ -147,22 +131,10 @@ final class ScorecardVideoHeroView: UIView {
 
             muteIndicator.topAnchor.constraint(equalTo: playerView.topAnchor, constant: 14),
             muteIndicator.trailingAnchor.constraint(equalTo: playerView.trailingAnchor, constant: -14),
-
-            expandIcon.topAnchor.constraint(equalTo: playerView.topAnchor, constant: 14),
-            expandIcon.leadingAnchor.constraint(equalTo: playerView.leadingAnchor, constant: 14),
         ])
-
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
-        playerView.addGestureRecognizer(tap)
-        playerView.isUserInteractionEnabled = true
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-    @objc private func handleTap() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        onTapToExpand?()
-    }
 
     func configure(session: Session) {
         sessionId = session.id

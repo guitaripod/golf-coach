@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import UIKit
 
@@ -100,6 +101,9 @@ final class ScorecardViewController: UIViewController {
 
     private var dataSource: UICollectionViewDiffableDataSource<Int, SwingAnalysis.Phase>!
     private var phasesHeight: NSLayoutConstraint?
+    private var phaseFrames: [SwingPhase: UIImage] = [:]
+    private var phaseFrameLoadTask: Task<Void, Never>?
+    private static let phaseRowHeight: CGFloat = 108
 
     init(session: Session, context: Context = .fromRecord) {
         self.viewModel = ScorecardViewModel(session: session)
@@ -123,6 +127,42 @@ final class ScorecardViewController: UIViewController {
         wireActions()
         applySession(viewModel.session)
         configureRightBarButtons(session: viewModel.session)
+        loadPhaseFrames()
+    }
+
+    private func loadPhaseFrames() {
+        guard phaseFrames.isEmpty else { return }
+        guard let url = viewModel.session.videoFileURL() else { return }
+        let phases = viewModel.session.analysis.phases
+        guard !phases.isEmpty else { return }
+        let times = phases.map { CMTime(value: CMTimeValue(max(0, $0.keyFrameMs)), timescale: 1000) }
+        let scale = view.window?.screen.scale ?? UITraitCollection.current.displayScale
+        let pxSize = CGSize(
+            width: PhaseGradeCell.thumbnailSize.width * scale * 2,
+            height: PhaseGradeCell.thumbnailSize.height * scale * 2
+        )
+        phaseFrameLoadTask?.cancel()
+        phaseFrameLoadTask = Task { [weak self] in
+            let asset = AVURLAsset(url: url)
+            do {
+                let frames = try await VideoProcessor.shared.frames(for: asset, at: times, maxSize: pxSize)
+                if Task.isCancelled { return }
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    var mapped: [SwingPhase: UIImage] = [:]
+                    for (i, phase) in phases.enumerated() where i < frames.count {
+                        if let img = frames[i] { mapped[phase.phase] = img }
+                    }
+                    self.phaseFrames = mapped
+                    var snapshot = self.dataSource.snapshot()
+                    let visible = phases.filter { snapshot.itemIdentifiers.contains($0) }
+                    snapshot.reconfigureItems(visible)
+                    self.dataSource.apply(snapshot, animatingDifferences: false)
+                }
+            } catch {
+                AppLogger.warning("scorecard phase frame load failed: \(error)", category: .ui)
+            }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -149,6 +189,7 @@ final class ScorecardViewController: UIViewController {
         super.viewDidDisappear(animated)
         if isMovingFromParent || isBeingDismissed {
             videoHero.cleanup()
+            phaseFrameLoadTask?.cancel()
         }
     }
 
@@ -229,7 +270,7 @@ final class ScorecardViewController: UIViewController {
         contentStack.addArrangedSubview(newSwingContainer)
 
         let phaseCount = CGFloat(viewModel.session.analysis.phases.count)
-        phasesHeight = phasesCollection.heightAnchor.constraint(equalToConstant: 78 * phaseCount + 24)
+        phasesHeight = phasesCollection.heightAnchor.constraint(equalToConstant: Self.phaseRowHeight * phaseCount + 56)
         phasesHeight?.isActive = true
 
         let safe = view.safeAreaLayoutGuide
@@ -248,8 +289,11 @@ final class ScorecardViewController: UIViewController {
     }
 
     private func configurePhasesCollection() {
-        let registration = UICollectionView.CellRegistration<PhaseGradeCell, SwingAnalysis.Phase> { cell, _, phase in
-            cell.configure(with: phase)
+        phasesCollection.delegate = self
+        let registration = UICollectionView.CellRegistration<PhaseGradeCell, SwingAnalysis.Phase> { [weak self] cell, _, phase in
+            let frame = self?.phaseFrames[phase.phase]
+            let metrics = self?.viewModel.session.poseMetrics ?? .zero
+            cell.configure(phase: phase, frame: frame, insight: PhaseInsight.insight(for: phase.phase, metrics: metrics))
         }
         let headerReg = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader
@@ -276,7 +320,6 @@ final class ScorecardViewController: UIViewController {
     }
 
     private func wireActions() {
-        videoHero.onTapToExpand = { [weak self] in self?.presentFullscreenVideo() }
         notesCard.addAction(UIAction { [weak self] _ in
             self?.presentNoteEditor()
         }, for: .touchUpInside)
@@ -343,11 +386,6 @@ final class ScorecardViewController: UIViewController {
         navigationItem.rightBarButtonItems = [shareItem, favoriteItem]
     }
 
-    private func presentFullscreenVideo() {
-        let player = VideoPlayerViewController(session: viewModel.session)
-        present(player, animated: true)
-    }
-
     private func presentNoteEditor() {
         let editor = ScorecardNoteEditorViewController(initialNote: viewModel.session.note)
         editor.onSave = { [weak self] value in self?.viewModel.saveNote(value) }
@@ -405,5 +443,32 @@ final class ScorecardViewController: UIViewController {
                 item.transform = .identity
             }
         }
+    }
+
+    fileprivate func presentPhaseDetail(startingAt index: Int) {
+        let sortedPhases = viewModel.session.analysis.phases
+            .sorted { $0.phase.canonicalOrder < $1.phase.canonicalOrder }
+        let metrics = viewModel.session.poseMetrics
+        let priority = viewModel.session.analysis.topPriority
+        let models = sortedPhases.map { phase in
+            PhaseDetailViewController.Model(
+                phase: phase,
+                frame: phaseFrames[phase.phase],
+                insight: PhaseInsight.insight(for: phase.phase, metrics: metrics),
+                isTopPriority: phase.phase == priority.phase,
+                topPriority: phase.phase == priority.phase ? priority : nil,
+                club: viewModel.session.club
+            )
+        }
+        let pageVC = PhaseDetailPageViewController(models: models, startingIndex: index)
+        present(pageVC, animated: true)
+    }
+}
+
+extension ScorecardViewController: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        UISelectionFeedbackGenerator().selectionChanged()
+        presentPhaseDetail(startingAt: indexPath.item)
     }
 }
