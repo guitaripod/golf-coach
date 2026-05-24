@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Configure local environment for golf-coach.
 #
-# - Detects existing identifiers from project.yml / workers/wrangler.jsonc /
-#   golf-coach/Secrets.swift so a returning developer can rerun this without
-#   typing anything.
+# - Verifies prerequisites (xcodegen, node, npm).
+# - Detects existing identifiers from .env.local / project.yml / wrangler.jsonc
+#   / Secrets.swift so a returning developer can rerun this without typing
+#   anything.
 # - On a clean clone, prompts for each value.
 # - Writes:
 #     .env.local                       (gitignored, sourced by scripts)
 #     workers/wrangler.jsonc           (gitignored, populated from template)
+#     workers/.dev.vars                (gitignored, populated from template)
 #     golf-coach/Secrets.swift         (gitignored, populated from template)
 #
 # Safe to re-run.
@@ -16,6 +18,20 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
+
+# --- prerequisite check ---
+missing=()
+command -v xcodegen >/dev/null 2>&1 || missing+=("xcodegen (brew install xcodegen)")
+command -v node >/dev/null 2>&1 || missing+=("node (https://nodejs.org)")
+command -v npm >/dev/null 2>&1 || missing+=("npm (bundled with node)")
+if command -v xcbeautify >/dev/null 2>&1; then :; else
+    echo "  note: xcbeautify not installed (optional, prettier build output: brew install xcbeautify)"
+fi
+if [ "${#missing[@]}" -gt 0 ]; then
+    echo "✗ Missing prerequisites:"
+    for m in "${missing[@]}"; do echo "    - $m"; done
+    exit 1
+fi
 
 # --- detection helpers ---
 # Returns the value associated with KEY in .env.local, or empty.
@@ -150,7 +166,22 @@ else
     echo "· golf-coach/Secrets.swift already exists, leaving it"
 fi
 
+if [ ! -f workers/.dev.vars ]; then
+    if [ -f workers/.dev.vars.example ]; then
+        sed -e "s|^APPLE_BUNDLE_ID=.*$|APPLE_BUNDLE_ID=$BUNDLE_ID|" \
+            -e "s|^APPLE_TEAM_ID=.*$|APPLE_TEAM_ID=$TEAM_ID|" \
+            workers/.dev.vars.example > workers/.dev.vars
+        chmod 600 workers/.dev.vars
+        echo "✓ wrote workers/.dev.vars (still need to fill in GEMINI_API_KEY + JWT_SECRET)"
+    fi
+else
+    echo "· workers/.dev.vars already exists, leaving it"
+fi
+
 echo ""
 echo "Done. Next:"
-echo "  • iOS:   scripts/ios-deploy.sh"
-echo "  • Worker: cd workers && CLOUDFLARE_API_TOKEN=\$(cat ~/.cloudflare-api-token) npx wrangler deploy"
+echo "  1. cd workers && npm install"
+echo "  2. Fill in GEMINI_API_KEY + JWT_SECRET in workers/.dev.vars"
+echo "  3. (Production only) wrangler secret put GEMINI_API_KEY / JWT_SECRET / APPLE_BUNDLE_ID / APPLE_TEAM_ID"
+echo "  4. iOS:   scripts/ios-deploy.sh"
+echo "     Worker: cd workers && npx wrangler dev      (or: npx wrangler deploy)"

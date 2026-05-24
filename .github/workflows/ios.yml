@@ -1,0 +1,73 @@
+name: ios
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'golf-coach/**'
+      - 'golf-coach-LiveActivity/**'
+      - 'golf-coachTests/**'
+      - 'Shared/**'
+      - 'project.yml'
+      - 'scripts/**'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'golf-coach/**'
+      - 'golf-coach-LiveActivity/**'
+      - 'golf-coachTests/**'
+      - 'Shared/**'
+      - 'project.yml'
+      - 'scripts/**'
+      - '.github/workflows/ios.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      GOLF_COACH_TEAM_ID: CIDUMMY000
+      GOLF_COACH_BUNDLE_ID: com.example.golf-coach
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.4.app || sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Copy Secrets.swift stub
+        run: cp golf-coach/Secrets.swift.example golf-coach/Secrets.swift
+
+      - name: Build (simulator, no signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project golf-coach.xcodeproj \
+            -scheme golf-coach \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -configuration Debug \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project golf-coach.xcodeproj \
+            -scheme golf-coach \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -configuration Debug \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            test
